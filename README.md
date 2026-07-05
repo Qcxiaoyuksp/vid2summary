@@ -24,6 +24,28 @@
 *   🧠 **自定义模型支持 (Bring Your Own LLM)**：完美兼容 OpenAI 接口协议，无论是 GPT-4o、Claude 还是国研 Qwen (通义千问) 等视觉模型均可轻松接入。
 *   🎨 **极致美学的可视化 UI**：采用 Vanilla HTML/JS 构建的高级暗夜玻璃拟态 (Glassmorphism) 界面，交互如丝般顺滑。
 
+## 📸 项目展示 (Screenshots)
+
+*(💡 提示：在这里放置 3 张截图，分别展示：主界面、高级设置(展示硅基流动配置)、生成结果。准备好后将下方的图片路径替换为你的实际图片即可)*
+
+![主界面演示](https://via.placeholder.com/800x450.png?text=Main+UI+Screenshot)
+
+![API设置演示](https://via.placeholder.com/800x450.png?text=Settings+API+Config)
+
+![生成的视频摘要](https://via.placeholder.com/800x450.png?text=AI+Summary+Result)
+
+## 🎁 推荐的大模型 API (Recommended API)
+
+本项目完美兼容 OpenAI 接口规范，如果你还没有合适的 API，强烈推荐使用 **硅基流动 (SiliconFlow)** 提供的 API！它不仅速度极快，而且支持强大的多模态视觉模型（如 Qwen-VL 等）。
+
+👉 **[🎉 点击专属邀请链接注册硅基流动，免费领取海量 Token 额度！](https://cloud.siliconflow.cn/i/vknz5i9j)** 👈
+
+**在高级设置中推荐使用以下配置：**
+- **Base URL**: `https://api.siliconflow.cn/v1`
+- **Model (模型名称)**: 选择自定义并填入 `Qwen/Qwen3.5-397B-A17B` （亲测对视频和画面的理解能力极佳！）
+
+---
+
 ## 🚀 快速开始 (Quick Start)
 
 ### 1. 环境准备
@@ -43,7 +65,7 @@ sudo apt update && sudo apt install ffmpeg
 ### 2. 克隆与安装
 
 ```bash
-git clone https://github.com/YourUsername/vid2summary.git
+git clone https://github.com/Qcxiaoyuksp/vid2summary.git
 cd vid2summary
 
 # 推荐使用虚拟环境
