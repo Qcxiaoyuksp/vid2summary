@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vid2summary"
+version = "0.1.0"
+description = "AI-powered video summary generator with a web UI — extract keyframes, transcribe audio, and generate summaries using LLMs."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["video", "summary", "ai", "llm", "ffmpeg", "whisper", "yt-dlp"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "fastapi>=0.100.0",
+  "uvicorn[standard]>=0.20.0",
+  "python-multipart>=0.0.6",
+  "openai>=1.0.0",
+  "yt-dlp>=2024.1.0",
+  "Pillow>=9.0.0",
+]
+
+[project.optional-dependencies]
+whisper = ["openai-whisper>=20231117"]
+dev = ["httpx"]
+
+[project.scripts]
+vid2summary = "vid2summary.app:cli_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
