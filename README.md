@@ -26,13 +26,11 @@
 
 ## 📸 项目展示 (Screenshots)
 
-*(💡 提示：在这里放置 3 张截图，分别展示：主界面、高级设置(展示硅基流动配置)、生成结果。准备好后将下方的图片路径替换为你的实际图片即可)*
+![主界面演示](assets/home.png)
 
-![主界面演示](https://via.placeholder.com/800x450.png?text=Main+UI+Screenshot)
+![API设置演示](assets/settings.png)
 
-![API设置演示](https://via.placeholder.com/800x450.png?text=Settings+API+Config)
-
-![生成的视频摘要](https://via.placeholder.com/800x450.png?text=AI+Summary+Result)
+![生成的视频摘要](assets/result.png)
 
 ## 🎁 推荐的大模型 API (Recommended API)
 
@@ -41,8 +39,9 @@
 👉 **[🎉 点击专属邀请链接注册硅基流动，免费领取海量 Token 额度！](https://cloud.siliconflow.cn/i/vknz5i9j)** 👈
 
 **在高级设置中推荐使用以下配置：**
+
 - **Base URL**: `https://api.siliconflow.cn/v1`
-- **Model (模型名称)**: 选择自定义并填入 `Qwen/Qwen3.5-397B-A17B` （亲测对视频和画面的理解能力极佳！）
+- **Model (模型名称)**: 选择自定义并填入 `Qwen/Qwen3.6-35B-A3B` （亲测对视频和画面的理解能力极佳！）
 
 ---
 
@@ -92,7 +91,7 @@ python -m vid2summary --port 8765
 ## 💡 如何使用 (Usage)
 
 1.  **高级设置**：点击右上角⚙️图标，输入你的 API Key 和 Base URL（例如：`https://api.openai.com/v1` 或其他中转 API）。
-2.  **选择模型**：支持各种主流多模态模型（如 `gpt-4o`, `gpt-4o-mini`, `qwen-vl-plus`, `qwen/qwen3.5-397b-a17b` 等），支持一键“测试连接”。
+2.  **选择模型**：支持各种主流多模态模型（如 `Qwen/Qwen3.6-35B-A3B`, `Qwen/Qwen3-VL-32B-Instruct`, `zai-org/GLM-4.5V`, `qwen/qwen3.5-397b-a17b` 等），支持一键“测试连接”。
 3.  **开始分析**：填入视频链接或选择本地视频，点击“开始分析”。
 4.  **查看结果**：实时查看处理进度条，任务完成后会展示关键帧网格、完整文字转录和结构化 AI 摘要。点击摘要下的“复制”即可一键导出。
 

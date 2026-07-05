@@ -268,12 +268,16 @@ async def api_test_llm(request: Request):
     from openai import AsyncOpenAI
     try:
         client = AsyncOpenAI(api_key=api_key, base_url=base_url)
-        await client.chat.completions.create(
+        response = await client.chat.completions.create(
             model=model,
-            messages=[{"role": "user", "content": "Hello"}],
-            max_tokens=10,
-            timeout=15.0,
+            messages=[{"role": "user", "content": "Hi"}],
+            timeout=60.0,
+            stream=True,
         )
+        # 只要能成功建立流式连接并收到第一个块，即代表鉴权和模型均有效
+        async for chunk in response:
+            break
+            
         return {"status": "ok", "message": "测试成功：大模型连接正常"}
     except Exception as e:
         raise HTTPException(400, detail=f"连接失败: {str(e)}")
