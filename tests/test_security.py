@@ -43,6 +43,20 @@ class SecurityTests(unittest.TestCase):
                 "https://api.openai.com/v1",
             )
 
+    def test_normalize_base_url_allows_proxy_fake_ip_for_allowlisted_host(self):
+        with mock.patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("198.18.0.33", 0))]):
+            self.assertEqual(
+                normalize_base_url("https://api.siliconflow.cn"),
+                "https://api.siliconflow.cn/v1",
+            )
+
+    def test_validate_video_url_allows_proxy_fake_ip_for_allowlisted_host(self):
+        with mock.patch("socket.getaddrinfo", return_value=[(None, None, None, None, ("198.18.0.33", 0))]):
+            self.assertEqual(
+                validate_video_url("https://www.bilibili.com/video/BV123"),
+                "https://www.bilibili.com/video/BV123",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
