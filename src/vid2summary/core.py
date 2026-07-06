@@ -13,13 +13,32 @@ import subprocess
 from dataclasses import dataclass
 from typing import Callable
 
+from vid2summary.config import settings
+from vid2summary.security import validate_video_url
+
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _run(cmd: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True)
+class CommandError(RuntimeError):
+    """Raised when an external command fails."""
+
+
+def _run(cmd: list[str], timeout: int | None = None) -> subprocess.CompletedProcess:
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout or settings.command_timeout_seconds,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise CommandError(f"{cmd[0]} timed out after {exc.timeout}s") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        raise CommandError(f"{cmd[0]} failed: {detail[-1200:]}")
+    return result
 
 
 def _have(tool: str) -> bool:
@@ -54,6 +73,7 @@ def fetch_video(src: str, out_dir: str, cookies: str | None = None) -> str:
     """Download via yt-dlp (URL) or copy a local file."""
     dest = os.path.join(out_dir, "source.mp4")
     if src.startswith(("http://", "https://")):
+        src = validate_video_url(src)
         if not _have("yt-dlp"):
             raise RuntimeError("yt-dlp not found. Install it: pip install yt-dlp")
         base = [

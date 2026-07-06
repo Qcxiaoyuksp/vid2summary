@@ -88,6 +88,30 @@ python -m vid2summary --port 8765
 
 打开浏览器访问: [http://127.0.0.1:8765](http://127.0.0.1:8765) 即可看到惊艳的用户界面！🎉
 
+### 4. 运行限制与安全默认值
+
+vid2summary 默认按“本地单用户工具”设计，但后端已经内置了一组保守的安全限制，避免误把服务暴露到公网时产生明显风险：
+
+- 上传文件会流式写入磁盘，不再一次性读入内存；默认最大上传大小为 `2048 MB`。
+- 上传文件名会被替换为随机安全文件名，仅保留 `.mp4`, `.mov`, `.m4v`, `.webm`, `.mkv`, `.avi` 等视频扩展名。
+- 在线视频 URL 默认只允许 YouTube、Bilibili、Vimeo 等公开站点，并拒绝解析到内网、localhost、link-local 的地址。
+- LLM `Base URL` 默认只允许 `api.openai.com`、`api.siliconflow.cn`、`api.anthropic.com`、`openrouter.ai` 等可信主机。
+- 后端会定期清理过期任务目录，默认保留 24 小时。
+
+可通过环境变量调整：
+
+```bash
+VID2SUMMARY_OUTPUT_DIR=vid2summary-out
+VID2SUMMARY_MAX_UPLOAD_MB=2048
+VID2SUMMARY_TASK_TTL_SECONDS=86400
+VID2SUMMARY_COMMAND_TIMEOUT_SECONDS=1800
+VID2SUMMARY_MAX_CONCURRENT_JOBS=1
+VID2SUMMARY_ALLOWED_VIDEO_HOSTS=www.youtube.com,youtu.be,www.bilibili.com,vimeo.com
+VID2SUMMARY_ALLOWED_LLM_HOSTS=api.openai.com,api.siliconflow.cn
+```
+
+> 如果你要部署成团队或公网服务，请把 API Key 改为服务端加密保存，不要让浏览器长期存储用户密钥；同时建议接入任务队列、用户认证、对象存储和审计日志。
+
 ## 💡 如何使用 (Usage)
 
 1.  **高级设置**：点击右上角⚙️图标，输入你的 API Key 和 Base URL（例如：`https://api.openai.com/v1` 或其他中转 API）。

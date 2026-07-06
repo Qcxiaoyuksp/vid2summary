@@ -31,3 +31,6 @@ uploads/
 
 # Video files
 *.mp4
+
+# codex
+.codex

@@ -7,9 +7,48 @@ from __future__ import annotations
 
 import base64
 import os
-from pathlib import Path
+import time
+from collections.abc import Callable
+from typing import TypeVar
 
 from openai import OpenAI
+
+
+T = TypeVar("T")
+
+
+class SummaryError(RuntimeError):
+    """Raised when the LLM summary call cannot be completed."""
+
+
+def _is_transient_error(exc: Exception) -> bool:
+    if isinstance(exc, TimeoutError):
+        return True
+    status_code = getattr(exc, "status_code", None)
+    if status_code in (408, 409, 425, 429) or (isinstance(status_code, int) and status_code >= 500):
+        return True
+    name = exc.__class__.__name__.lower()
+    return any(token in name for token in ("timeout", "connection", "rate", "apierror"))
+
+
+def retry_call(
+    fn: Callable[[], T],
+    *,
+    attempts: int = 3,
+    initial_delay: float = 1.0,
+) -> T:
+    """Run a callable with bounded retries for transient provider failures."""
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as exc:
+            last_error = exc
+            if attempt >= attempts or not _is_transient_error(exc):
+                raise
+            if initial_delay > 0:
+                time.sleep(initial_delay * (2 ** (attempt - 1)))
+    raise SummaryError(str(last_error) if last_error else "summary generation failed")
 
 
 def _encode_image(path: str) -> str:
@@ -130,12 +169,18 @@ def generate_summary(
         why=why,
     )
 
-    response = client.chat.completions.create(
-        model=model,
-        messages=messages,
-        max_tokens=4096,
-        temperature=0.3,
-        timeout=300.0,
-    )
+    def create_completion():
+        return client.chat.completions.create(
+            model=model,
+            messages=messages,
+            max_tokens=4096,
+            temperature=0.3,
+            timeout=300.0,
+        )
+
+    try:
+        response = retry_call(create_completion)
+    except Exception as exc:
+        raise SummaryError(f"LLM summary failed: {exc}") from exc
 
     return response.choices[0].message.content or "(No summary generated)"
