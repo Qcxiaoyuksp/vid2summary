@@ -112,6 +112,16 @@ VID2SUMMARY_ALLOWED_LLM_HOSTS=api.openai.com,api.siliconflow.cn
 
 > 如果你要部署成团队或公网服务，请把 API Key 改为服务端加密保存，不要让浏览器长期存储用户密钥；同时建议接入任务队列、用户认证、对象存储和审计日志。
 
+### 5. 任务执行架构
+
+当前版本默认使用内置的 `LocalJobManager` 执行视频处理任务：FastAPI 只负责参数校验、上传落盘、SSE 进度和结果查询；视频下载、抽帧、转录、摘要生成被封装在独立的任务管理边界中。
+
+这意味着本地运行不需要 Redis、Celery 或数据库，但代码结构已经为后续扩展预留了清晰接口：
+
+- 本地单用户：继续使用默认 `LocalJobManager`。
+- 团队部署：可替换为 Redis/ARQ/Celery worker，把 CPU/IO 密集型处理移出 Web 进程。
+- SaaS 化：任务状态可以迁移到 Postgres/Redis，结果文件迁移到 S3/R2/OSS 等对象存储。
+
 ## 💡 如何使用 (Usage)
 
 1.  **高级设置**：点击右上角⚙️图标，输入你的 API Key 和 Base URL（例如：`https://api.openai.com/v1` 或其他中转 API）。

@@ -13,8 +13,6 @@ import argparse
 import asyncio
 import json
 import os
-import time
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -23,20 +21,14 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from vid2summary.config import settings
-from vid2summary.core import process_video, ProcessResult
+from vid2summary.jobs import JobPayload, LocalJobManager
 from vid2summary.security import SecurityError, normalize_base_url, safe_upload_filename, validate_video_url
-from vid2summary.summarizer import generate_summary
-from vid2summary.tasks import cleanup_expired_tasks, new_task_state
 
 # ---------------------------------------------------------------------------
 # App setup
 # ---------------------------------------------------------------------------
 
 app = FastAPI(title="vid2summary", version="0.1.0")
-
-# In-memory task store (good enough for a local single-user tool)
-_tasks: dict[str, dict[str, Any]] = {}
-_job_semaphore = asyncio.Semaphore(settings.max_concurrent_jobs)
 
 # Base output directory
 _OUTPUT_BASE = str(
@@ -47,6 +39,12 @@ _OUTPUT_BASE = str(
 
 # Static files directory
 _STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+
+_job_manager = LocalJobManager(
+    output_base=_OUTPUT_BASE,
+    ttl_seconds=settings.task_ttl_seconds,
+    max_concurrent_jobs=settings.max_concurrent_jobs,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -64,7 +62,7 @@ app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 
 
 def _cleanup_tasks() -> None:
-    cleanup_expired_tasks(_tasks)
+    _job_manager.cleanup()
 
 
 def _resolve_frame_path(
@@ -146,7 +144,7 @@ async def api_process(request: Request):
     FormData fields:
       file, language, perspective, api_key, base_url, model, scene_threshold, max_frames
     """
-    _cleanup_tasks()
+    _job_manager.cleanup()
     content_type = request.headers.get("content-type", "")
 
     video_source = ""
@@ -198,13 +196,12 @@ async def api_process(request: Request):
     except SecurityError as exc:
         raise HTTPException(400, detail=str(exc)) from exc
 
-    task_id = uuid.uuid4().hex[:12]
-    task_out = os.path.join(_OUTPUT_BASE, task_id)
-    os.makedirs(task_out, exist_ok=True)
+    reserved_task_id: str | None = None
 
     # If file upload, save to disk
     if upload:
         try:
+            reserved_task_id, task_out = _job_manager.reserve()
             video_source = await _save_upload_to_disk(upload, task_out)
         except (SecurityError, ValueError) as exc:
             raise HTTPException(400, detail=str(exc)) from exc
@@ -216,14 +213,8 @@ async def api_process(request: Request):
     }
     display_lang = lang_map.get(language, language)
 
-    # Initialize task state
-    _tasks[task_id] = new_task_state(video_source, task_out, settings.task_ttl_seconds)
-
-    # Run processing in background
-    asyncio.create_task(_run_pipeline(
-        task_id=task_id,
+    payload = JobPayload(
         source=video_source,
-        out_dir=task_out,
         language=display_lang,
         why=perspective,
         api_key=api_key,
@@ -231,89 +222,10 @@ async def api_process(request: Request):
         model=model,
         scene=scene,
         max_frames=max_frames,
-    ))
+    )
+    task_id = _job_manager.submit(payload, task_id=reserved_task_id)
 
     return {"task_id": task_id}
-
-
-async def _run_pipeline(
-    task_id: str,
-    source: str,
-    out_dir: str,
-    language: str,
-    why: str | None,
-    api_key: str,
-    base_url: str,
-    model: str,
-    scene: float,
-    max_frames: int,
-):
-    """Run the full pipeline in a background task."""
-    task = _tasks[task_id]
-
-    def on_progress(step: int, status: str, message: str):
-        task["progress"].append({
-            "step": step,
-            "status": status,
-            "message": message,
-        })
-        task["updated_at"] = time.time()
-
-    try:
-        async with _job_semaphore:
-            # Steps 1-4: Video processing (CPU-bound → run in thread)
-            result: ProcessResult = await asyncio.to_thread(
-                process_video,
-                source,
-                out_dir,
-                scene=scene,
-                max_frames=max_frames,
-                on_progress=on_progress,
-            )
-
-            # Step 5: LLM summary
-            on_progress(5, "active", "正在生成 AI 摘要...")
-            summary = await asyncio.to_thread(
-                generate_summary,
-                result.frames_dir,
-                result.frame_files or [],
-                result.transcript_text,
-                api_key=api_key,
-                base_url=base_url,
-                model=model,
-                language=language,
-                why=why,
-            )
-            on_progress(5, "done", "摘要生成完成")
-
-        # Save summary
-        summary_path = os.path.join(out_dir, "summary.md")
-        with open(summary_path, "w", encoding="utf-8") as f:
-            f.write(summary)
-
-        task["status"] = "done"
-        task["result"] = {
-            "task_id": task_id,
-            "frames": result.frame_files or [],
-            "frame_count": result.frame_count,
-            "extracted_frames": result.extracted_frames,
-            "duration": result.duration,
-            "transcript": result.transcript_text,
-            "transcript_note": result.transcript_note,
-            "summary": summary,
-            "source": source,
-            "out_dir": out_dir,
-        }
-        task["progress"].append({"step": "complete", "task_id": task_id})
-
-    except Exception as e:
-        task["status"] = "error"
-        task["error"] = str(e)
-        task["progress"].append({
-            "step": "error",
-            "status": "error",
-            "message": f"失败: {str(e)}",
-        })
 
 
 # ---------------------------------------------------------------------------
@@ -362,11 +274,11 @@ async def api_test_llm(request: Request):
 async def api_progress(task_id: str):
     """Server-Sent Events stream for real-time progress updates."""
     _cleanup_tasks()
-    if task_id not in _tasks:
+    if not _job_manager.has(task_id):
         raise HTTPException(404, "Task not found")
 
     async def event_stream():
-        task = _tasks[task_id]
+        task = _job_manager.get(task_id)
         sent = 0
         while True:
             # Send any new progress events
@@ -403,10 +315,10 @@ async def api_progress(task_id: str):
 async def api_result(task_id: str):
     """Return the full result once processing is complete."""
     _cleanup_tasks()
-    if task_id not in _tasks:
+    if not _job_manager.has(task_id):
         raise HTTPException(404, "Task not found")
 
-    task = _tasks[task_id]
+    task = _job_manager.get(task_id)
     if task["status"] == "processing":
         return {"status": "processing"}
     if task["status"] == "error":
@@ -423,7 +335,7 @@ async def api_result(task_id: str):
 async def api_frame(task_id: str, filename: str):
     """Serve an individual frame image."""
     _cleanup_tasks()
-    frame_path = _resolve_frame_path(task_id, filename, _tasks, _OUTPUT_BASE)
+    frame_path = _resolve_frame_path(task_id, filename, _job_manager.tasks, _OUTPUT_BASE)
     return FileResponse(str(frame_path), media_type="image/jpeg")
 
 
